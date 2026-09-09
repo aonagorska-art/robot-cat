@@ -20,6 +20,6 @@ Animacja FreeCAD jest podglądem kinematyki; nie potwierdza równowagi ani udźw
 Geometria i parametry istniejącej symulacji ROS/Gazebo nie odpowiadają jeszcze CAD.
 
 Foldery v1-v5 są historią zmian, a nie aktualnym koszykiem zakupowym.
-Pierwsza publikacja zawiera odzyskane modele i dostępne materiały robocze.
-[Wykaz starszych plików oczekujących na pobranie z iCloud](IMPORT_STATUS.md)
-nie dotyczy kompletności modelu v6, jego podglądu ani zestawu próbek v5.
+Dołączono także wcześniejsze modele WAVEGO, notatki techniczne, animacje GIF,
+audyt v4 i testy ruchu. Stare skróty zależne od konkretnego komputera zastępuje
+przenośna instrukcja uruchamiania v6.

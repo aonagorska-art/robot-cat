@@ -12,6 +12,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'output/pdf/Robot_kot_v6_dokumentacja_zakupow_i_montazu.pdf'
+OUT.parent.mkdir(parents=True,exist_ok=True)
+(ROOT/'tmp/pdfs').mkdir(parents=True,exist_ok=True)
 pdfmetrics.registerFont(TTFont('Arial','/System/Library/Fonts/Supplemental/Arial.ttf'))
 pdfmetrics.registerFont(TTFont('ArialB','/System/Library/Fonts/Supplemental/Arial Bold.ttf'))
 pdfmetrics.registerFontFamily('Arial',normal='Arial',bold='ArialB',italic='Arial',boldItalic='ArialB')

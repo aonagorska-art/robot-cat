@@ -1,0 +1,134 @@
+[
+  {
+    "name": "RobotCat_ST3215_1",
+    "label": "RobotCat_ST3215_1",
+    "type": "App::Part",
+    "dimensions_mm": [
+      47.49847508197807,
+      36.29999999999996,
+      30.05102824245816
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_2",
+    "label": "RobotCat_ST3215_2",
+    "type": "App::Part",
+    "dimensions_mm": [
+      47.50286595554001,
+      36.30000000000011,
+      30.055419116019383
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_3",
+    "label": "RobotCat_ST3215_3",
+    "type": "App::Part",
+    "dimensions_mm": [
+      47.498475081977986,
+      36.30000000000011,
+      30.051028242457924
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_4",
+    "label": "RobotCat_ST3215_4",
+    "type": "App::Part",
+    "dimensions_mm": [
+      47.50286595554047,
+      36.30000000000003,
+      30.055419116019827
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_5",
+    "label": "RobotCat_ST3215_5",
+    "type": "App::Part",
+    "dimensions_mm": [
+      49.25221684515296,
+      40.01016391159129,
+      30.45172806287563
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_6",
+    "label": "RobotCat_ST3215_6",
+    "type": "App::Part",
+    "dimensions_mm": [
+      49.25221684515316,
+      40.01016391159112,
+      30.451728062876384
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_7",
+    "label": "RobotCat_ST3215_7",
+    "type": "App::Part",
+    "dimensions_mm": [
+      49.24900629248657,
+      40.01174805419774,
+      30.44889589674124
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_8",
+    "label": "RobotCat_ST3215_8",
+    "type": "App::Part",
+    "dimensions_mm": [
+      49.24900629248606,
+      40.011748054197625,
+      30.44889589673997
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_9",
+    "label": "RobotCat_ST3215_9",
+    "type": "App::Part",
+    "dimensions_mm": [
+      50.80089775038526,
+      40.58502755998252,
+      47.02675759738727
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_10",
+    "label": "RobotCat_ST3215_10",
+    "type": "App::Part",
+    "dimensions_mm": [
+      50.80089775038533,
+      40.585027559982365,
+      47.02675759738591
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_11",
+    "label": "RobotCat_ST3215_11",
+    "type": "App::Part",
+    "dimensions_mm": [
+      50.8037447417398,
+      40.59127972652125,
+      47.02994603632455
+    ],
+    "solids": 6
+  },
+  {
+    "name": "RobotCat_ST3215_12",
+    "label": "RobotCat_ST3215_12",
+    "type": "App::Part",
+    "dimensions_mm": [
+      50.80374474173928,
+      40.59127972652131,
+      47.02994603632439
+    ],
+    "solids": 6
+  }
+]

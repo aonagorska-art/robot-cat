@@ -66,3 +66,10 @@ Image.open(p).convert("RGB").quantize(colors=64).save(p, optimize=True)
 
 Bez tego PDF ma ~420 KB zamiast ~170 KB, co ma znaczenie przy wysyłaniu go
 mailem.
+
+
+## Grafitowy kot i Botland
+
+`make_robot_guide_v6.py` odtwarza 18-stronicowy PDF v6B w `output/pdf/`.
+Wymaga ReportLab, Pillow, katalogów obrazów CAD oraz fontów Arial z macOS.
+Dokumentacja obejmuje polskie karty Botlandu i jawne otwarte dobory.

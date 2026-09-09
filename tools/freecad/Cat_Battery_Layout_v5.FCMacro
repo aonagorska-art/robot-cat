@@ -1,0 +1,33 @@
+import FreeCAD as App,FreeCADGui as Gui,Part,os,json
+V=App.Vector
+doc=next(d for d in App.listDocuments().values() if d.FileName.endswith('Kot_v4_PRZEGLAD_TECHNICZNY.FCStd'))
+App.setActiveDocument(doc.Name)
+folder=os.path.dirname(doc.FileName)
+filename=folder+'/Kot_v5_PAKIET_I_PASOWANIE.FCStd'
+if os.path.exists(filename): raise RuntimeError('Preserve v5')
+doc.saveAs(filename)
+tray=Part.makeBox(98,51,7.2).cut(Part.makeBox(94,47,6,V(2,2,2.2)))
+for x in [16,62]:
+ for y in [-1,48]: tray=tray.cut(Part.makeBox(20,4,2,V(x,y,2.4)))
+tray.translate(V(-34,-25.5,1))
+doc.getObject('BatteryTray').Shape=tray
+battery=doc.getObject('Battery');battery.Shape=Part.makeBox(90,43,19,V(-30,-21.5,6.2));battery.Label='Gens ace GEA223S60X6SGT — 90 × 43 × 19, dane producenta';battery.Envelope='90 × 43 × 19 mm; przewody i XT60 poza obwiednią';battery.AssumedEnvelope=False
+report={'status':'STATIC_ENVELOPE_CHECK_ONLY','battery_sku':'GEA223S60X6SGT','collisions':[],'assembly_attachment':'NOT_DESIGNED','cables':'NOT_ROUTED'}
+def visible(obj,seen=None):
+ seen=set() if seen is None else seen
+ if obj.Name in seen:return True
+ seen.add(obj.Name)
+ if not obj.ViewObject.Visibility:return False
+ return all(visible(p,seen) for p in obj.InList if p.TypeId=='App::Part')
+for n in ['Battery','BatteryTray']:
+ s=doc.getObject(n).Shape
+ for o in doc.Objects:
+  if o.Name==n or o.TypeId=='App::Part' or not hasattr(o,'Shape') or not o.Shape.Solids or not visible(o):continue
+  q=o.Shape.copy()
+  if hasattr(o,'getGlobalPlacement'):q.Placement=o.getGlobalPlacement()
+  if not s.BoundBox.intersect(q.BoundBox):continue
+  volume=s.common(q).Volume
+  if volume>.01:report['collisions'].append([n,o.Name,o.Label,round(volume,3)])
+doc.recompute();doc.Label='Kot v5 — dobór pakietu; mocowania i napędy w opracowaniu';doc.save()
+open(folder+'/battery-check-v5.json','w').write(json.dumps(report,indent=2,ensure_ascii=False))
+print(report)
