@@ -1,0 +1,47 @@
+"""Start the saved cat concept with motion and electronics controls.
+Install this macro beside Kot_glowa_elektronika_v1.FCStd and WAVEGO_Motion.FCMacro.
+"""
+import os, math
+import FreeCAD as App, FreeCADGui as Gui
+from pivy import coin
+from PySide import QtCore, QtWidgets
+folder=os.path.dirname(os.path.abspath(__file__))
+filename=os.path.join(folder,'Kot_glowa_elektronika_v1.FCStd')
+doc=next((d for d in App.listDocuments().values() if os.path.normpath(d.FileName)==os.path.normpath(filename)),None)
+if doc is None: doc=App.openDocument(filename)
+App.setActiveDocument(doc.Name)
+ns={'__file__':os.path.join(folder,'WAVEGO_Motion.FCMacro')}
+exec(compile(open(ns['__file__']).read(),ns['__file__'],'exec'),ns)
+panel=Gui._wavego_motion_panel
+panel.stop()
+doc.Label='Kot — głowa i elektronika v1'
+panel.play_button.setText('Uruchom ruch')
+# Keep the original, verified leg animation and add an optional head preview.
+old_tick=panel._tick
+panel.timer.timeout.disconnect()
+def head_pose(phase):
+    yaw=18*math.sin(phase*math.tau); pitch=6*math.sin(phase*math.tau*2)
+    h=doc.getObject('CatHead')
+    h.Placement=ns['rotation_about']((146,0,84),(0,0,1),yaw).multiply(ns['rotation_about']((155,0,105),(0,1,0),pitch))
+    h.Yaw=yaw; h.Pitch=pitch
+head_motion=QtWidgets.QCheckBox('Poruszaj głową'); head_motion.setChecked(True)
+def tick():
+    old_tick()
+    if head_motion.isChecked(): head_pose(panel.phase)
+    doc.recompute(); Gui.updateGui()
+panel.timer.timeout.connect(tick)
+panel.layout().insertWidget(1,head_motion)
+xray=QtWidgets.QCheckBox('Pokaż elektronikę (prześwietlenie)')
+def show_inside(enabled):
+    for name in ['BackCover','HeadFront','HeadRear','Muzzle']:
+        doc.getObject(name).ViewObject.Transparency=85 if enabled else 0
+    for o in doc.getObjectsByLabel('TopCover'):
+        o.ViewObject.Transparency=85 if enabled else 0
+    Gui.updateGui()
+xray.toggled.connect(show_inside); panel.layout().insertWidget(2,xray)
+note=QtWidgets.QLabel('Koncepcja v1. Ruch pokazuje przeguby; nie potwierdza równowagi, udźwigu ani bezkolizyjności.')
+note.setWordWrap(True); panel.layout().insertWidget(0,note)
+Gui.activeDocument().activeView().viewAxonometric(); Gui.activeDocument().activeView().fitAll()
+node=Gui.activeDocument().activeView().getCameraNode(); node.height.setValue(node.height.getValue()*.68)
+Gui._cat_preview_ns=ns; Gui._cat_preview_tick=tick; Gui._cat_head_pose=head_pose; Gui._cat_show_inside=show_inside
+panel.toggle_play()

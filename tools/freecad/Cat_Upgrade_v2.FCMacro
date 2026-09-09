@@ -1,0 +1,92 @@
+"""Upgrade a v1 working copy: rounded larger back and a two-axis tail concept."""
+import FreeCAD as App, FreeCADGui as Gui, Part, math, os, json
+V=App.Vector
+doc=App.ActiveDocument
+if not doc or not doc.getObject('CatConcept'): raise RuntimeError('Open the v1 cat concept first')
+if hasattr(Gui,'_wavego_motion_panel'): Gui._wavego_motion_panel.stop()
+if hasattr(Gui,'_cat_v2_timer'): Gui._cat_v2_timer.stop()
+if doc.getObject('CatTail'): raise RuntimeError('v2 is already present')
+# Preserve v1; all following edits are in a separate file.
+out=os.path.join(os.path.dirname(doc.FileName),'Kot_ogon_obudowa_v2.FCStd')
+if os.path.exists(out): raise RuntimeError('v2 file already exists; do not overwrite it')
+doc.getObject('CatHead').Placement=App.Placement()
+for o in doc.Objects:
+ if o.Name.startswith('Motion_') and o.TypeId=='App::Part': o.Placement=App.Placement()
+doc.recompute(); doc.saveAs(out)
+root=doc.getObject('CatConcept'); root.Label='KOT — ogon i obudowa v2'
+# Smooth superellipse stations make a gently crowned, tapered back.
+stations=[(-106,26,26,68),(-93,46,35,77),(-67,55,40,80),(30,56,40,80),(96,51,36,76),(132,22,24,66)]
+def section(x,ry,rz,zc):
+ pts=[]
+ for i in range(64):
+  t=math.tau*i/64; c=math.cos(t); s=math.sin(t)
+  pts.append(V(x,ry*math.copysign(abs(c)**(2/3.4),c),zc+rz*math.copysign(abs(s)**(2/3.4),s)))
+ curve=Part.BSplineCurve(); curve.interpolate(pts,PeriodicFlag=True)
+ return Part.Wire(curve.toShape())
+outer=Part.makeLoft([section(*s) for s in stations],True,False)
+wall=1.6
+inside=[]
+for i,(x,ry,rz,zc) in enumerate(stations):
+ inside.append(section(x+(wall if i==0 else -wall if i==len(stations)-1 else 0),ry-wall,rz-wall,zc))
+inner=Part.makeLoft(inside,True,False)
+cover=outer.cut(inner).cut(Part.makeBox(500,300,140,V(-250,-150,-100)))
+# Discrete gill vents rather than a straight perforated box edge.
+for x in range(-36,73,18):
+ for y in (-70,42):
+  cover=cover.cut(Part.makeBox(4,28,8,V(x,y,88)))
+back=doc.getObject('BackCover'); old_volume=back.Shape.Volume
+back.Shape=cover; back.Label='Grzbiet v2 — większy, zaokrąglony i zwężany'
+back.ViewObject.ShapeColor=(.88,.91,.91); back.ViewObject.Transparency=0
+back.DesignStatus='Koncepcja v2 — loft przekrojów, ściana około 1,6 mm; mocowania do dopracowania'
+# Tail: two drives at the base; curved distal member can be lightweight/flexible.
+tail=doc.addObject('App::Part','CatTail'); tail.Label='Ogon — obrót i uniesienie'; root.addObject(tail)
+tail.addProperty('App::PropertyAngle','Yaw','Motion'); tail.addProperty('App::PropertyAngle','Lift','Motion')
+tail.addProperty('App::PropertyString','Actuation','Design'); tail.Actuation='Dwa napędy przy nasadzie; dalszy łuk bierny. Dobór momentu i przekładni niezatwierdzony.'
+base=(-125,0,66)
+new=[]
+def feature(name,label,shape,color,parent=root):
+ o=doc.addObject('Part::Feature',name); o.Label=label; o.Shape=shape; parent.addObject(o)
+ o.ViewObject.ShapeColor=color; o.ViewObject.LineColor=(.15,.2,.23); o.ViewObject.DisplayMode='Flat Lines'
+ o.addProperty('App::PropertyString','DesignStatus','Design'); o.DesignStatus='Koncepcja — śruby, serwa i przewody do potwierdzenia'
+ new.append(o); return o
+dark=(.18,.23,.27); teal=(.12,.65,.63)
+# Fixed bridge rests above the stationary rear frame, not on an animated leg.
+feature('TailBridge','Most ogona — stały, nad tylną ramą',Part.makeBox(49,34,3,V(-128,-17,40)),dark)
+feature('TailYawServo','Serwo ogona: obrót — rezerwa 24 × 24 × 20',Part.makeBox(24,24,20,V(-126,-12,43)),dark)
+feature('TailLiftServo','Serwo ogona: uniesienie — rezerwa 20 × 12 × 20',Part.makeBox(20,12,20,V(-105,-6,45)),(.32,.38,.43))
+feature('TailSocket','Nasada ogona — przelot przewodów',Part.makeSphere(11,V(*base)).cut(Part.makeCylinder(4,30,V(-140,0,66),V(1,0,0))),dark)
+centres=[V(-125,0,66),V(-144,0,78),V(-165,0,104),V(-180,0,136),V(-185,0,166),V(-176,0,188)]
+radii=[8.5,8.2,7.3,6.4,5.2,3.8]
+def tube(cs,rs):
+ wires=[]
+ for i,p in enumerate(cs):
+  tangent=(cs[min(i+1,len(cs)-1)]-cs[max(0,i-1)])
+  wires.append(Part.Wire(Part.makeCircle(rs[i],p,tangent)))
+ return Part.makeLoft(wires,True,False)
+outer_tail=tube(centres,radii)
+inner_cs=centres[:-1]+[centres[-1]*.98+centres[-2]*.02]
+inner_tail=tube(inner_cs,[r-1.4 for r in radii])
+shaft=outer_tail.cut(inner_tail)
+feature('TailCurve','Ogon — lekki zakrzywiony korpus',shaft,(.85,.89,.89),tail)
+feature('TailTip','Ogon — miękka końcówka',Part.makeSphere(3.8,centres[-1]),teal,tail)
+# Small teal base band is part of the moving tail assembly.
+feature('TailBand','Pierścień nasady ogona',Part.makeCylinder(9,4,V(-130,0,69),V(-.8,0,.6)).cut(Part.makeCylinder(7,4,V(-130,0,69),V(-.8,0,.6))),teal,tail)
+# Clear the fixed bridges and actuator envelopes where they enter the removable lid.
+for name in ['NeckBridge','TailYawServo','TailLiftServo']:
+    b=doc.getObject(name).Shape.BoundBox
+    clearance=Part.makeBox(b.XLength+2,b.YLength+2,b.ZLength+2,V(b.XMin-1,b.YMin-1,b.ZMin-1))
+    back.Shape=back.Shape.cut(clearance)
+solids=sorted(back.Shape.Solids,key=lambda s:s.Volume,reverse=True)
+if len(solids)>1:
+    if sum(s.Volume for s in solids[1:])>=1000: raise RuntimeError('Unexpected detached shell section')
+    back.Shape=solids[0].removeSplitter()
+doc.getObject('BusAdapter').Shape=Part.makeBox(42,33,18,V(65,-30,46))
+doc.recompute(); doc.Label='Kot — ogon i obudowa v2'; doc.save()
+print('Cover bounds',back.Shape.BoundBox)
+print('Cover PLA grams before/after',old_volume*.00124,cover.Volume*.00124)
+print('Tail curve grams at 1.24 g/cm3',shaft.Volume*.00124)
+print('Invalid',[(o.Name,len(o.Shape.Solids)) for o in [back]+new if not o.Shape.isValid() or len(o.Shape.Solids)!=1])
+Gui.activeDocument().activeView().viewAxonometric(); Gui.activeDocument().activeView().fitAll()
+from pivy import coin
+node=Gui.activeDocument().activeView().getCameraNode(); node.height.setValue(node.height.getValue()*.65)
+Gui.activeDocument().activeView().saveImage(os.path.join(os.path.dirname(out),'kot-v2.png'),1500,1000,'White')

@@ -1,0 +1,33 @@
+import FreeCAD as App,FreeCADGui as Gui,os
+import os
+folder=os.path.abspath(os.path.join(os.path.dirname(__file__),'../../hardware/fit-parts-v5'))
+path=folder+'/Kot_v5_PAKIET_I_PASOWANIE.FCStd'
+doc=next((d for d in App.listDocuments().values() if d.FileName==path),None)
+if doc is None:doc=App.openDocument(path)
+App.setActiveDocument(doc.Name)
+for name in ['_cat_v2_timer','_cat_v3_timer']:
+ try:getattr(Gui,name).stop()
+ except (AttributeError,RuntimeError):pass
+out=folder+'/Kot_v6_GRAFIT.FCStd'
+if os.path.exists(out):raise RuntimeError('Preserve existing v6')
+doc.saveAs(out)
+changed=[]
+for o in doc.Objects:
+ vo=o.ViewObject
+ if not hasattr(vo,'ShapeColor') or not hasattr(vo,'LineColor') or not hasattr(o,'Shape') or o.Shape.isNull():continue
+ if o.Name in ['Speaker','PWMControllerUnplaced']:continue
+ color=(.28,.31,.35)
+ if o.Name.startswith(('EyeLens','Nose','TailJoint')):color=(.11,.13,.16)
+ vo.ShapeColor=color;vo.LineColor=(.08,.10,.13)
+ try:vo.DiffuseColor=[color]*len(o.Shape.Faces)
+ except:pass
+ vo.Transparency=0
+ changed.append(o.Name)
+# Keep unresolved parts in the document but out of the appearance preview.
+stage=doc.getObject('UnplacedParts')
+if stage:stage.ViewObject.Visibility=False
+doc.Label='Kot — grafit v6; projekt w opracowaniu'
+doc.recompute();doc.save()
+view=Gui.activeDocument().activeView();view.viewAxonometric();view.fitAll()
+view.saveImage(folder+'/kot-grafit-v6.png',1500,1050,'White')
+print('Saved',out,'; colored',len(changed),'objects')

@@ -1,0 +1,132 @@
+"""Cat concept v1. Run on a saved WAVEGO working copy; never on the source.
+Obwiednie elektroniki i koncepcja obudowy, nie dokumentacja produkcyjna.
+"""
+import FreeCAD as App, FreeCADGui as Gui, Part, math, os, json
+from pivy import coin
+V=App.Vector
+doc=App.ActiveDocument
+if doc is None or 'Kot_glowa' not in os.path.basename(doc.FileName):
+    raise RuntimeError('Open Kot_glowa_elektronika_v1.FCStd working copy first')
+if doc.getObject('CatConcept'):
+    raise RuntimeError('Concept already exists; use a fresh working copy')
+root=doc.addObject('App::Part','CatConcept'); root.Label='KOT — koncepcja v1'
+elect=doc.addObject('App::Part','Electronics'); elect.Label='Elektronika — obwiednie i rezerwy'; root.addObject(elect)
+body=doc.addObject('App::Part','BodyShell'); body.Label='Grzbiet — zdejmowana obudowa'; root.addObject(body)
+head=doc.addObject('App::Part','CatHead'); head.Label='Głowa — koncepcja 2 osi'; root.addObject(head)
+new=[]; components=[]
+def obj(name,label,shape,color,parent=root,trans=0):
+    o=doc.addObject('Part::Feature',name); o.Label=label; o.Shape=shape; parent.addObject(o)
+    o.ViewObject.ShapeColor=color; o.ViewObject.LineColor=(.15,.18,.22); o.ViewObject.DisplayMode='Flat Lines'
+    o.ViewObject.Transparency=trans
+    o.addProperty('App::PropertyString','DesignStatus','Design'); o.DesignStatus='Koncepcja v1 — sprawdzić dopasowanie i mocowania'
+    new.append(o); return o
+white=(.88,.9,.9); dark=(.13,.17,.21); teal=(.10,.65,.64); orange=(.96,.48,.16)
+def box(x,y,z,dx,dy,dz): return Part.makeBox(dx,dy,dz,V(x,y,z))
+def roundbox(x,y,z,dx,dy,dz,r):
+    s=box(x,y,z,dx,dy,dz)
+    return s.makeFillet(r,s.Edges)
+def ellipsoid(cx,cy,cz,rx,ry,rz):
+    m=App.Matrix(); m.A11=rx; m.A22=ry; m.A33=rz
+    s=Part.makeSphere(1).transformGeometry(m); s.translate(V(cx,cy,cz)); return s
+
+def component(name,label,xyz,dims,color=teal,parent=elect,assumption=True):
+    o=obj(name,label,box(*xyz,*dims),color,parent,15)
+    o.addProperty('App::PropertyString','Envelope','Design'); o.Envelope=' × '.join(map(str,dims))+' mm'
+    o.addProperty('App::PropertyBool','AssumedEnvelope','Design'); o.AssumedEnvelope=assumption
+    components.append(o); return o
+
+# Soften imported materials for a readable assembled preview, without changing geometry.
+for o in doc.Objects:
+    if o not in new and hasattr(o,'Shape') and o.TypeId!='App::Part':
+        o.ViewObject.ShapeColor=(.36,.40,.45)
+        if hasattr(o.ViewObject,'LineColor'): o.ViewObject.LineColor=(.12,.15,.18)
+# Battery fits the central bay; verify the exact purchased pack before production.
+component('Battery','LiPo 3S — rezerwa 114 × 38 × 28',(-42,-19,4),(114,38,28),orange)
+# Bottom tray, separate from the stock bottom plate.
+tray=box(-46,-23,1,122,46,2)
+obj('BatteryTray','Taca baterii — wymienna, mocowania do dopracowania',tray,dark)
+# Do not bury a wide computer inside the narrow original body.
+component('Pi','Raspberry Pi 4/5 — obwiednia płytki + złącza',(-24,-28,45),(85,56,20),(.13,.56,.30))
+component('PiHatCooling','Pi 5 / AI HAT+ / chłodzenie — rezerwa',(-24,-28,67),(85,56,30),(.36,.67,.48))
+component('PiCableAccess','Dostęp do wtyków Pi — rezerwa',(-24,-43,45),(85,12,25),(.58,.70,.79)).ViewObject.Visibility=False
+component('Pololu','Pololu D24V90F5 + zaciski — rezerwa',(-76,-34,46),(44,26,18),(.23,.50,.68))
+component('AuxBuck','Przetwornica mikroserw/audio — rezerwa',(-76,4,46),(44,30,20),(.25,.54,.75))
+component('BusAdapter','Bus Servo Adapter A + USB — rezerwa',(70,-34,45),(42,33,18),(.64,.35,.70))
+component('PowerDistribution','Listwa / bezpieczniki / mostki — rezerwa',(-76,-34,78),(44,68,20),(.92,.64,.22))
+component('IMU','BNO085 — sztywny montaż na korpusie',(5,1,5),(25.6,22.7,4.6),(.80,.3,.45),assumption=False)
+# IMU cannot share the battery bay: place it on the deck near the centre instead.
+doc.getObject('IMU').Shape=box(72,5,45,25.6,22.7,4.6)
+component('Touch','MPR121 — rezerwa modułu',(73,5,55),(32,24,8),(.62,.35,.74))
+component('AudioAmp','MAX98357A — rezerwa modułu',(75,5,70),(25,20,8),(.25,.52,.72))
+obj('Speaker','Głośnik Ø30 × 12 — rezerwa',Part.makeCylinder(15,12,V(89,0,84)),dark,elect)
+# A support deck with parametric stock-board pitch: final attachment to frame pending.
+deck=box(-27,-31,40,91,62,2)
+for x in (-20.5,37.5):
+    for y in (-24.5,24.5):
+        deck=deck.cut(Part.makeCylinder(1.5,6,V(x,y,38)))
+obj('ComputerDeck','Półka Pi — otwory referencyjne 58 × 49 mm',deck,dark)
+# New pod sits above original chassis; preserve the imported chassis dimensions.
+outer=roundbox(-86,-48,38.6,214,96,68,10)
+inner=roundbox(-84,-46,37.6,210,92,67,8)
+pod=outer.cut(inner)
+# Accessible ventilation slots away from cables; concept placement only.
+for x in range(-45,61,12):
+    for y in (-50,44): pod=pod.cut(box(x,y,91,7,6,5))
+obj('BackCover','Grzbiet — skorupa 2 mm, zdejmowana',pod,white,body)
+# Neck mount above fixed front servo bank. Generic servo envelopes, no claimed torque rating.
+obj('NeckBridge','Most szyi — wymaga dopasowania śrub do ramy',box(102,-22,40,62,44,3),dark)
+component('NeckYawServo','Serwo obrotu szyi — rezerwa',(134,-12,45),(24,24,29),dark,parent=root)
+obj('NeckCollar','Szyja — kanał przewodów',Part.makeCylinder(17,14,V(146,0,74)).cut(Part.makeCylinder(10,15,V(146,0,74))),dark)
+# Head loft: separate cheek, crown and muzzle, not a single sphere.
+def profile(x,ry,rz,zc):
+    pts=[V(x,ry*math.cos(a*math.tau/40),zc+rz*math.sin(a*math.tau/40)) for a in range(40)]
+    curve=Part.BSplineCurve(); curve.interpolate(pts,PeriodicFlag=True)
+    return Part.Wire(curve.toShape())
+sections=[(135,8,12,122),(143,29,29,123),(164,43,36,124),(188,45,35,122),(207,34,28,119),(217,12,16,114)]
+out=Part.makeLoft([profile(*p) for p in sections],True,False)
+inside=Part.makeLoft([profile(x+(.8 if i==0 else -.8 if i==5 else 0),max(2,ry-2),rz-2,zc) for i,(x,ry,rz,zc) in enumerate(sections)],True,False)
+skull=out.cut(inside)
+for y in (-23,23): skull=skull.cut(Part.makeCylinder(13,50,V(190,y,131),V(1,0,0)))
+skull=skull.cut(Part.makeCylinder(12,42,V(150,0,69)))
+front=skull.common(box(165,-60,70,90,120,110)); rear=skull.common(box(120,-60,70,44.6,120,110))
+obj('HeadFront','Głowa — przednia skorupa 2 mm',front,white,head)
+obj('HeadRear','Głowa — tylna pokrywa serwisowa',rear,(.78,.82,.85),head)
+# Eye rings keep the real camera optical opening clear.
+for side,y in [('L',23),('R',-23)]:
+    ring=Part.makeCylinder(18,5,V(207,y,131),V(1,0,0)).cut(Part.makeCylinder(10.5,7,V(206,y,131),V(1,0,0)))
+    obj('EyeRing'+side,'Oko '+side+' — pierścień',ring,teal,head)
+    obj('EyeLens'+side,'Oko '+side+' — soczewka / dekoracja',Part.makeCylinder(10,1.5,V(211,y,131),V(1,0,0)),dark,head)
+component('Camera','Camera Module 3 — 11,5 × 25 × 24',(198,-35.5,119),(11.5,25,24),(.13,.55,.30),head,False)
+component('ToF','VL53L5CX — obwiednia z rezerwą złącza',(216,-9,101),(7,18,13),(.3,.48,.7),head)
+# Hollow muzzle, open at back to reduce mass.
+muzzle=ellipsoid(211,0,109,17,27,15).cut(ellipsoid(210,0,109,16,25,13)).cut(box(185,-35,90,18,70,40))
+muzzle=muzzle.cut(box(215,-8,104,20,16,9))
+obj('Muzzle','Pysk — oddzielna lekka skorupa',muzzle,(.74,.78,.81),head)
+obj('Nose','Nos — okno czujnika odległości',box(225,-8,104,2,16,9),dark,head)
+# Small triangular ears with contrasting inserts.
+for side,sign in [('L',1),('R',-1)]:
+    pts=[V(155,sign*19,150),V(155,sign*44,146),V(153,sign*40,180)]
+    ear=Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(10,0,0))
+    obj('Ear'+side,'Ucho '+side+' — osobny element',ear,white,head)
+    pts2=[V(165.2,sign*25,152),V(165.2,sign*39,151),V(164,sign*38,172)]
+    obj('EarInset'+side,'Ucho '+side+' — wkładka',Part.Face(Part.makePolygon(pts2+[pts2[0]])).extrude(V(1,0,0)),(.75,.42,.45),head)
+component('HeadPitchServo','Serwo pochylenia — rezerwa',(150,-15,92),(25,30,24),dark,head)
+component('Microphones','Mikrofony — rezerwa modułu',(168,-17,141),(25,34,8),(.55,.40,.65),head)
+# Head parameters permit editing the independent concept, separate from leg joints.
+head.addProperty('App::PropertyAngle','Yaw','Motion'); head.addProperty('App::PropertyAngle','Pitch','Motion')
+head.addProperty('App::PropertyString','Limits','Motion'); head.Limits='Podgląd: yaw ±25°, pitch ±12°; dobór serw i wiązki do sprawdzenia'
+# Service recesses around camera/ToF and the bottom neck-servo opening.
+for name in ['Camera','ToF','HeadPitchServo']:
+    b=doc.getObject(name).Shape.BoundBox
+    clearance=box(b.XMin-1,b.YMin-1,b.ZMin-1,b.XLength+2,b.YLength+2,b.ZLength+2)
+    for sn in ['HeadFront','HeadRear','Muzzle']:
+        o=doc.getObject(sn); o.Shape=o.Shape.cut(clearance)
+doc.recompute()
+invalid=[o.Name for o in new if not o.Shape.isValid() or not o.Shape.Solids]
+print('Invalid/new non-solid shapes:',invalid)
+print('New objects:',len(new))
+Gui.activeDocument().activeView().viewAxonometric(); Gui.activeDocument().activeView().fitAll()
+Gui.activeDocument().activeView().setAnimationEnabled(False) if hasattr(Gui.activeDocument().activeView(),'setAnimationEnabled') else None
+doc.recompute(); doc.save()
+Gui.activeDocument().activeView().saveImage('/tmp/cat-concept.png',1500,1000,'White')
+print('Concept saved',doc.FileName)

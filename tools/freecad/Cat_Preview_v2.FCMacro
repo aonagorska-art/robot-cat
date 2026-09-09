@@ -1,0 +1,75 @@
+"""Activity preview for the cat with two-axis tail and enlarged body."""
+import os, math, time, importlib.util
+import FreeCAD as App, FreeCADGui as Gui
+from pivy import coin
+from PySide import QtCore,QtWidgets
+folder=os.path.dirname(os.path.abspath(__file__))
+filename=os.path.join(folder,'Kot_ogon_obudowa_v2.FCStd')
+doc=next((d for d in App.listDocuments().values() if os.path.normpath(d.FileName)==filename),None)
+if doc is None: doc=App.openDocument(filename)
+App.setActiveDocument(doc.Name)
+if hasattr(Gui,'_cat_v2_timer'): Gui._cat_v2_timer.stop()
+ns={'__file__':os.path.join(folder,'WAVEGO_Motion.FCMacro')}
+exec(compile(open(ns['__file__']).read(),ns['__file__'],'exec'),ns)
+panel=Gui._wavego_motion_panel; panel.stop()
+# Replace the old panel with a short, activity-based interface.
+Gui._wavego_motion_dock.hide()
+old=Gui.getMainWindow().findChild(QtWidgets.QDockWidget,'CatActivityDock')
+if old: old.close(); old.deleteLater()
+spec=importlib.util.spec_from_file_location('cat_tail_motion',os.path.join(folder,'cat_tail_motion.py'))
+behaviour=importlib.util.module_from_spec(spec); spec.loader.exec_module(behaviour)
+dock=QtWidgets.QDockWidget('Kotek — czynności',Gui.getMainWindow()); dock.setObjectName('CatActivityDock')
+widget=QtWidgets.QWidget(); layout=QtWidgets.QVBoxLayout(widget)
+label=QtWidgets.QLabel('Wybierz czynność. Ogon zmienia pozycję i tempo ruchu.'); label.setWordWrap(True); layout.addWidget(label)
+combo=QtWidgets.QComboBox(); combo.addItems(behaviour.MODES); layout.addWidget(combo)
+play=QtWidgets.QPushButton('Pauza'); layout.addWidget(play)
+xray=QtWidgets.QCheckBox('Zajrzyj do środka'); layout.addWidget(xray)
+text=QtWidgets.QLabel('Spacer: łagodne kołysanie\nOdpoczynek: ogon niżej\nZaciekawienie: uniesiony\nZabawa: szybsze machanie\nSen: opuszczony, prawie nieruchomy'); text.setWordWrap(True); layout.addWidget(text)
+note=QtWidgets.QLabel('Podgląd mechanizmu. Dobór serw, przewodów i sprawdzenie sił pozostają do wykonania.'); note.setWordWrap(True); layout.addWidget(note); layout.addStretch()
+dock.setWidget(widget); Gui.getMainWindow().addDockWidget(QtCore.Qt.RightDockWidgetArea,dock); dock.show()
+state={'time':0.0,'phase':0.0,'angles':(0.,-15.),'last':time.monotonic()}
+
+def rotation(pivot,axis,angle): return ns['rotation_about'](pivot,axis,angle)
+def tail_pose(angles):
+    yaw,lift=angles; t=doc.getObject('CatTail')
+    t.Placement=rotation((-125,0,66),(0,0,1),yaw).multiply(rotation((-125,0,66),(0,1,0),lift))
+    t.Yaw=yaw; t.Lift=lift
+
+def pose(activity,seconds,dt=.04,smooth=True):
+    walking=activity in ('Spacer','Zabawa')
+    phase=(seconds/(1.8 if activity=='Zabawa' else 2.4))%1
+    ns['apply_angles'](doc,ns['trot_angles'](phase) if walking else {code:(0.,0.,0.) for code in ns['LEGS']})
+    targets=behaviour.target_angles(activity,seconds)
+    state['angles']=behaviour.advance_angles(state['angles'],targets,dt) if smooth else targets
+    tail_pose(state['angles'])
+    h=doc.getObject('CatHead')
+    yaw=8*math.sin(seconds*.8) if activity!='Sen' else 0
+    pitch=8 if activity=='Sen' else -5 if activity=='Zaciekawienie' else 2*math.sin(seconds)
+    h.Placement=rotation((146,0,84),(0,0,1),yaw).multiply(rotation((155,0,105),(0,1,0),pitch))
+    h.Yaw=yaw; h.Pitch=pitch
+    doc.recompute(); Gui.updateGui()
+
+def tick():
+    now=time.monotonic(); dt=min(now-state['last'],.1); state['last']=now
+    state['time']+=dt; pose(combo.currentText(),state['time'],dt)
+timer=QtCore.QTimer(widget); timer.setInterval(40); timer.timeout.connect(tick)
+def toggle():
+    if timer.isActive(): timer.stop(); play.setText('Wznów')
+    else: state['last']=time.monotonic(); timer.start(); play.setText('Pauza')
+play.clicked.connect(toggle)
+def changed(_):
+    state['time']=0
+    if not timer.isActive(): pose(combo.currentText(),0,smooth=False)
+combo.currentTextChanged.connect(changed)
+def inside(enabled):
+    for n in ['BackCover','HeadFront','HeadRear','Muzzle']:
+        doc.getObject(n).ViewObject.Transparency=85 if enabled else 0
+    for o in doc.getObjectsByLabel('TopCover'): o.ViewObject.Transparency=85 if enabled else 0
+    Gui.updateGui()
+xray.toggled.connect(inside)
+Gui._cat_v2_timer=timer; Gui._cat_v2_pose=pose; Gui._cat_v2_combo=combo; Gui._cat_v2_inside=inside
+Gui._cat_v2_tail_pose=tail_pose; Gui._cat_v2_state=state; Gui._cat_v2_ns=ns
+view=Gui.activeDocument().activeView(); view.viewAxonometric(); view.fitAll()
+node=view.getCameraNode(); node.height.setValue(node.height.getValue()*.68)
+doc.Label='Kotek — ruchomy ogon i obudowa v2'
+timer.start()

@@ -1,0 +1,24 @@
+"""Place a verified compact speaker envelope; its mechanical carrier remains open."""
+import FreeCAD as App,FreeCADGui as Gui,Part,os,json
+V=App.Vector; doc=App.ActiveDocument
+if 'Kot_v4_' not in doc.FileName: raise RuntimeError('Open v4 technical review')
+old=doc.getObject('Speaker'); old.ViewObject.Visibility=False
+old.Label='ARCHIWALNY głośnik 100 × 45 × 21 — zastąpiony propozycją 3968'
+new=doc.getObject('Speaker3968')
+if new is None:
+ new=doc.addObject('Part::Feature','Speaker3968'); doc.getObject('Electronics').addObject(new)
+new.Shape=Part.makeBox(40,40,20,V(63,-20,80))
+new.Label='Adafruit 3968 — zachowawcza obwiednia 40 × 40 × 20; mocowanie do projektu'
+if not hasattr(new,'ProductURL'): new.addProperty('App::PropertyString','ProductURL','Design')
+new.ProductURL='https://www.adafruit.com/product/3968'
+new.ViewObject.ShapeColor=(.2,.28,.3)
+report={'status':'ENVELOPE_CHECK_ONLY','model':'Adafruit 3968','overall_diameter_mm':40,'height_mm':20,'mass_g_manufacturer':27.3,'envelope':'40x40x20 bounding box; carrier, wire path and acoustic opening not designed','collisions':[]}
+for name in ['BackCover','Pi','PiHatCooling','AudioAmp','Touch','BusAdapter','IMU','PowerDistribution','NeckBridge','NeckYawServo']:
+ volume=new.Shape.common(doc.getObject(name).Shape).Volume
+ if volume>.01: report['collisions'].append([name,round(volume,3)])
+if report['collisions']: raise RuntimeError(str(report))
+doc.recompute(); doc.save()
+folder=os.path.dirname(doc.FileName)
+open(folder+'/speaker-check-v4.json','w').write(json.dumps(report,indent=2))
+view=Gui.activeDocument().activeView(); view.fitAll(); view.saveImage(folder+'/przeglad-v4.png',1500,1000,'White')
+print(report)

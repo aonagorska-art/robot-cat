@@ -1,0 +1,56 @@
+"""Manufacturing fit specimens: tail clevis pairs and a candidate battery tray.
+These are test pieces, not release parts for the assembled robot.
+"""
+import FreeCAD as App,FreeCADGui as Gui,Part,MeshPart,os,json
+V=App.Vector
+folder=os.path.join(os.path.dirname(App.ActiveDocument.FileName),'fit-parts-v5')
+os.makedirs(folder,exist_ok=True)
+if os.path.exists(folder+'/Kot_probki_pasowania_v5.FCStd'): raise RuntimeError('Preserve existing fit study')
+doc=App.newDocument('CatFitV5'); doc.Label='Kot — próbki pasowania v5, test bez napędów'
+parts=[]; checks=[]
+def add(name,label,shape,position):
+ if not shape.isValid() or len(shape.Solids)!=1: raise RuntimeError('Invalid solid '+name)
+ o=doc.addObject('Part::Feature',name);o.Label=label;o.Shape=shape
+ o.ViewObject.ShapeColor=(.10,.13,.16)
+ o.addProperty('App::PropertyString','ProductionStatus','Design');o.ProductionStatus='PRÓBKA PASOWANIA — nie część zwolniona do montażu robota'
+ # Export in print coordinates, before arranging objects on the overview sheet.
+ mesh=MeshPart.meshFromShape(Shape=shape,LinearDeflection=.06,AngularDeflection=.15,Relative=False)
+ if not mesh.isSolid(): raise RuntimeError('Open mesh '+name)
+ mesh.write(folder+'/'+name+'.stl')
+ Part.export([o],folder+'/'+name+'.step')
+ parts.append({'id':name,'label':label,'volume_mm3':round(shape.Volume,3),'bounds_mm':[round(x,3) for x in [shape.BoundBox.XLength,shape.BoundBox.YLength,shape.BoundBox.ZLength]],'solid_count':len(shape.Solids),'mesh_closed':mesh.isSolid(),'print_orientation':'as exported; z min = 0'})
+ o.Placement.Base=V(*position)
+ return o
+for idx,(gap,bore) in enumerate([(.2,2.2),(.3,2.3),(.4,2.4)]):
+ slot=4+2*gap
+ fork=Part.makeBox(18,10,8,V(-18,-5,-4)).fuse(Part.makeCylinder(4,10,V(0,-5,0),V(0,1,0)))
+ fork=fork.cut(Part.makeBox(12,slot,10,V(-6,-slot/2,-5)))
+ hole=Part.makeCylinder(bore/2,14,V(0,-7,0),V(0,1,0))
+ fork=fork.cut(hole).removeSplitter()
+ tongue=Part.makeBox(18,4,8,V(0,-2,-4)).fuse(Part.makeCylinder(4,4,V(0,-2,0),V(0,1,0))).cut(hole).removeSplitter()
+ for angle in range(-60,61,5):
+  moved=tongue.copy();moved.rotate(V(0,0,0),V(0,1,0),angle)
+  collision=fork.common(moved).Volume
+  if collision>1e-5: raise RuntimeError('Interference at '+str((gap,angle,collision)))
+ checks.append({'lateral_clearance_per_side_mm':gap,'bore_mm':bore,'checked_angles_degrees':list(range(-60,61,5)),'interference_found':False})
+ fork.translate(V(18,5,4));tongue.translate(V(4,2,4))
+ add('Fork_'+str(int(gap*100)), 'Widełki — luz na stronę %.1f mm / otwór %.1f mm'%(gap,bore),fork,(0,idx*17,0))
+ add('Tongue_'+str(int(gap*100)), 'Język — para z widełkami %.1f mm'%gap,tongue,(30,idx*17,0))
+# Battery product choice: GEA223S60X6SGT; current manufacturer envelope 90 x 43 x 19.
+# Tray has 2 mm clearance per side, a low retention rim and two strap windows.
+outer=Part.makeBox(98,51,7.2)
+inner=Part.makeBox(94,47,6,V(2,2,2.2))
+tray=outer.cut(inner)
+for x in [16,62]:
+ for y in [-1,48]:
+  tray=tray.cut(Part.makeBox(20,4,2,V(x,y,2.4)))
+tray=tray.removeSplitter()
+add('BatteryTrayFit','Taca próbna — pakiet 90 × 43 × 19, pasy 20 mm',tray,(0,62,0))
+# A dimension-only gauge, not a model of battery construction.
+gauge=Part.makeBox(90,43,19,V(4,4,5.2))
+if tray.common(gauge).Volume>1e-6: raise RuntimeError('Battery interferes with tray')
+report={'status':'FIT_SPECIMENS_ONLY','parts':parts,'hinge_checks':checks,'battery':{'sku':'GEA223S60X6SGT','envelope_mm':[90,43,19],'manufacturer_mass_g':158,'clearance_per_side_mm':2,'foam_design_allowance_mm':3,'strap_width_mm':20,'strap_thickness_max_nominal_mm':2,'frame_attachment_not_designed':True,'source':'https://gensace.de/products/gea223s60x6sgt'},'physical_fit_test':'NOT_PERFORMED','head_tail_drive_design':'NOT_RELEASED'}
+open(folder+'/validation.json','w').write(json.dumps(report,indent=2,ensure_ascii=False))
+doc.recompute();doc.saveAs(folder+'/Kot_probki_pasowania_v5.FCStd')
+view=Gui.activeDocument().activeView();view.viewAxonometric();view.fitAll();view.saveImage(folder+'/probki-v5.png',1400,1000,'White')
+print('Exported',len(parts),'closed STL/STEP pairs; 75 hinge poses without modeled interference')

@@ -1,0 +1,68 @@
+"""Correct verified envelopes, preserving the v3 visual concept. NOT a build release."""
+import FreeCAD as App, FreeCADGui as Gui, Part, os, json
+V=App.Vector
+doc=App.ActiveDocument
+if not doc or not doc.getObject('TailSegment00'): raise RuntimeError('Open cat v3 first')
+for name in ['_cat_v2_timer','_cat_v3_timer']:
+ try: getattr(Gui,name).stop()
+ except (AttributeError,RuntimeError): pass
+out=os.path.join(os.path.dirname(doc.FileName),'Kot_v4_PRZEGLAD_TECHNICZNY.FCStd')
+if os.path.exists(out): raise RuntimeError('v4 already exists; preserve the existing review')
+doc.saveAs(out)
+head=doc.getObject('CatHead'); head.Placement=App.Placement()
+root=doc.getObject('CatConcept')
+for name in ['ReleaseStatus','OpenIssues']:
+ if not hasattr(root,name): root.addProperty('App::PropertyString',name,'Production')
+root.ReleaseStatus='NIE ZWOLNIONO DO PRODUKCJI'
+root.OpenIssues='Mocowania; napędy szyi/ogon; masa i udźwig; pełne kolizje; wiązki; pakiet; zgodność CAD/ROS; test fizyczny'
+# Product dimensions from Raspberry Pi; x is optical depth in this assembly.
+o=doc.getObject('Camera'); b=o.Shape.BoundBox
+# Keep the optical/front plane fixed, adding 0.9 mm behind it.
+o.Shape=Part.makeBox(12.4,25,24,V(b.XMax-12.4,b.YMin,b.ZMin))
+o.Label='Camera Module 3 NoIR Wide — obwiednia 12,4 × 25 × 24'
+o.Envelope='12.4 × 25 × 24 mm; obwiednia, nie pełny CAD'; o.AssumedEnvelope=False
+# The previous 25 x 34 mm microphone block did not represent the selected board.
+o=doc.getObject('Microphones'); o.Shape=Part.makeBox(35,86,12,V(167,-43,137))
+o.Label='ReSpeaker Lite — PCB 35 × 86; wysokość 12 mm DO POTWIERDZENIA'
+o.Envelope='35 × 86 × 12 mm; x/y wg producenta, z = rezerwa'; o.AssumedEnvelope=True
+for name in ['Camera','Microphones']:
+ b=doc.getObject(name).Shape.BoundBox
+ # Camera clearance only. Do not cut arbitrary microphone openings in the shell.
+ if name=='Camera':
+  clear=Part.makeBox(b.XLength+2,b.YLength+2,b.ZLength+2,V(b.XMin-1,b.YMin-1,b.ZMin-1))
+  for n in ['HeadFront','HeadRear','Muzzle']:
+   ob=doc.getObject(n); ob.Shape=ob.Shape.cut(clear)
+# Preserve the original shopping-list speaker and show its UNRESOLVED placement explicitly.
+staging=doc.addObject('App::Part','UnplacedParts'); staging.Label='NIE ROZMIESZCZONO — do rozwiązania'; root.addObject(staging)
+o=doc.getObject('Speaker')
+for parent in list(o.InList):
+ if hasattr(parent,'removeObject'): parent.removeObject(o)
+staging.addObject(o); o.Placement=App.Placement()
+o.Shape=Part.makeBox(100,45,21,V(-50,135,40)); o.Label='Głośnik z planu: 100 × 45 × 21 — BRAK MIEJSCA MONTAŻU'
+o.ViewObject.ShapeColor=(.8,.28,.08); o.ViewObject.DiffuseColor=[(.8,.28,.08)]
+# Touch sensor identity is corrected, but its exact board still needs selecting.
+o=doc.getObject('Touch'); o.Label='TTP223 / Grove — dokładny moduł i elektroda do ustalenia'; o.AssumedEnvelope=True
+# Missing controller now has an explicitly UNPLACED reservation, not a fabricated fit.
+o=doc.addObject('Part::Feature','PWMControllerUnplaced'); staging.addObject(o)
+o.Label='PCA9685 — brak modelu wybranego modułu i mocowania'
+o.Shape=Part.makeBox(60,40,15,V(65,135,40)); o.ViewObject.ShapeColor=(.8,.28,.08)
+o.addProperty('App::PropertyString','DesignStatus'); o.DesignStatus='60 × 40 × 15 to rezerwa porównawcza, NIE wymiary produktu'
+# Reference 3S rails must not imply that unknown auxiliary servos accept battery voltage.
+doc.getObject('AuxBuck').Label='Gałąź AUX — 5 V dla audio; osobny dobór zasilania napędów'
+doc.recompute()
+report={'released_for_manufacture':False,'camera_mm':[12.4,25,24],'microphone_pcb_mm':[35,86],'microphone_height_assumed_mm':12,'unplaced':['Speaker','PWMControllerUnplaced'],'interferences_mm3':[],'invalid_shapes':[]}
+for name in ['Camera','Microphones']:
+ s=doc.getObject(name).Shape
+ for other in ['HeadFront','HeadRear','Muzzle','HeadPitchServo','Camera','Microphones']:
+  if other==name: continue
+  vol=s.common(doc.getObject(other).Shape).Volume
+  if vol>.01: report['interferences_mm3'].append([name,other,round(vol,3)])
+for n in ['HeadFront','HeadRear','Muzzle','Camera','Microphones']:
+ if not doc.getObject(n).Shape.isValid(): report['invalid_shapes'].append(n)
+doc.Label='Kot v4 — przegląd techniczny, NIE do produkcji'; doc.save()
+folder=os.path.dirname(out)
+open(os.path.join(folder,'validation-v4.json'),'w').write(json.dumps(report,indent=2))
+for n in ['BackCover','HeadFront','HeadRear','Muzzle']: doc.getObject(n).ViewObject.Transparency=85
+view=Gui.activeDocument().activeView(); view.viewAxonometric(); view.fitAll()
+view.saveImage(os.path.join(folder,'przeglad-v4.png'),1500,1000,'White')
+print(report)

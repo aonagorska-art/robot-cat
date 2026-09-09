@@ -1,0 +1,19 @@
+{
+  "released_for_manufacture": false,
+  "camera_mm": [
+    12.4,
+    25,
+    24
+  ],
+  "microphone_pcb_mm": [
+    35,
+    86
+  ],
+  "microphone_height_assumed_mm": 12,
+  "unplaced": [
+    "Speaker",
+    "PWMControllerUnplaced"
+  ],
+  "interferences_mm3": [],
+  "invalid_shapes": []
+}

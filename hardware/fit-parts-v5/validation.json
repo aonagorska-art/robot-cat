@@ -1,0 +1,211 @@
+{
+  "status": "FIT_SPECIMENS_ONLY",
+  "parts": [
+    {
+      "id": "Fork_20",
+      "label": "Widełki — luz na stronę 0.2 mm / otwór 2.2 mm",
+      "volume_mm3": 1348.256,
+      "bounds_mm": [
+        22.0,
+        10.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "Tongue_20",
+      "label": "Język — para z widełkami 0.2 mm",
+      "volume_mm3": 661.326,
+      "bounds_mm": [
+        22.0,
+        4.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "Fork_30",
+      "label": "Widełki — luz na stronę 0.3 mm / otwór 2.3 mm",
+      "volume_mm3": 1332.481,
+      "bounds_mm": [
+        22.0,
+        10.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "Tongue_30",
+      "label": "Język — para z widełkami 0.3 mm",
+      "volume_mm3": 659.912,
+      "bounds_mm": [
+        22.0,
+        4.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "Fork_40",
+      "label": "Widełki — luz na stronę 0.4 mm / otwór 2.4 mm",
+      "volume_mm3": 1316.766,
+      "bounds_mm": [
+        22.0,
+        10.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "Tongue_40",
+      "label": "Język — para z widełkami 0.4 mm",
+      "volume_mm3": 658.435,
+      "bounds_mm": [
+        22.0,
+        4.0,
+        8.0
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    },
+    {
+      "id": "BatteryTrayFit",
+      "label": "Taca próbna — pakiet 90 × 43 × 19, pasy 20 mm",
+      "volume_mm3": 13575.6,
+      "bounds_mm": [
+        98.0,
+        51.0,
+        7.2
+      ],
+      "solid_count": 1,
+      "mesh_closed": true,
+      "print_orientation": "as exported; z min = 0"
+    }
+  ],
+  "hinge_checks": [
+    {
+      "lateral_clearance_per_side_mm": 0.2,
+      "bore_mm": 2.2,
+      "checked_angles_degrees": [
+        -60,
+        -55,
+        -50,
+        -45,
+        -40,
+        -35,
+        -30,
+        -25,
+        -20,
+        -15,
+        -10,
+        -5,
+        0,
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60
+      ],
+      "interference_found": false
+    },
+    {
+      "lateral_clearance_per_side_mm": 0.3,
+      "bore_mm": 2.3,
+      "checked_angles_degrees": [
+        -60,
+        -55,
+        -50,
+        -45,
+        -40,
+        -35,
+        -30,
+        -25,
+        -20,
+        -15,
+        -10,
+        -5,
+        0,
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60
+      ],
+      "interference_found": false
+    },
+    {
+      "lateral_clearance_per_side_mm": 0.4,
+      "bore_mm": 2.4,
+      "checked_angles_degrees": [
+        -60,
+        -55,
+        -50,
+        -45,
+        -40,
+        -35,
+        -30,
+        -25,
+        -20,
+        -15,
+        -10,
+        -5,
+        0,
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60
+      ],
+      "interference_found": false
+    }
+  ],
+  "battery": {
+    "sku": "GEA223S60X6SGT",
+    "envelope_mm": [
+      90,
+      43,
+      19
+    ],
+    "manufacturer_mass_g": 158,
+    "clearance_per_side_mm": 2,
+    "foam_design_allowance_mm": 3,
+    "strap_width_mm": 20,
+    "strap_thickness_max_nominal_mm": 2,
+    "frame_attachment_not_designed": true,
+    "source": "https://gensace.de/products/gea223s60x6sgt"
+  },
+  "physical_fit_test": "NOT_PERFORMED",
+  "head_tail_drive_design": "NOT_RELEASED"
+}

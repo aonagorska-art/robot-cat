@@ -1,0 +1,16 @@
+{
+  "component_overlaps": [],
+  "cover_overlaps": [],
+  "invalid_shapes": [],
+  "shell_mass_PLA_g": {
+    "BackCover": 133.0,
+    "HeadFront": 26.4,
+    "HeadRear": 13.7,
+    "Muzzle": 7.1,
+    "EarL": 5.2,
+    "EarR": 5.2,
+    "EyeRingL": 4.2,
+    "EyeRingR": 4.2
+  },
+  "assumptions": "Static nominal envelopes; no tolerances, wires, thermal or structural certification."
+}

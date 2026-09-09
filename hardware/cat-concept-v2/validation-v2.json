@@ -1,0 +1,12 @@
+{
+  "overlaps_mm3": [],
+  "tail_body_overlap_samples": [],
+  "invalid": [],
+  "back_dimensions_mm": [
+    238.0,
+    112.8,
+    81.3
+  ],
+  "back_PLA_g": 158.4,
+  "tail_shell_reference_g": 10.4
+}

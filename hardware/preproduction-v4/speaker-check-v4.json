@@ -1,0 +1,9 @@
+{
+  "status": "ENVELOPE_CHECK_ONLY",
+  "model": "Adafruit 3968",
+  "overall_diameter_mm": 40,
+  "height_mm": 20,
+  "mass_g_manufacturer": 27.3,
+  "envelope": "40x40x20 bounding box; carrier, wire path and acoustic opening not designed",
+  "collisions": []
+}

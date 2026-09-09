@@ -1,5 +1,10 @@
 # robot cat
 
+> **Aktualizacja CAD i zakupów (9.09.2026):** [grafitowy kot v6, podgląd ruchu,
+> próbki do druku oraz PDF z polskimi kartami Botlandu](hardware/README.md).
+> Projekt mechaniczny nie jest jeszcze gotowy do zamówienia i montażu całego robota.
+
+
 A 12-DOF quadruped cat simulated in Gazebo, walking with a trot gait, driven
 from the laptop's arrow keys.
 

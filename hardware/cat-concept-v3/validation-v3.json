@@ -1,0 +1,8 @@
+{
+  "invalid_shapes": [],
+  "head_scale": 1.25,
+  "segments": 12,
+  "segment_length_mm": 15,
+  "tail_cover_overlaps": [],
+  "head_cover_overlaps": []
+}

@@ -1,0 +1,51 @@
+import FreeCAD as App, FreeCADGui as Gui, Part, os, math
+V=App.Vector
+doc=App.ActiveDocument
+if not doc or not doc.getObject('CatTail'): raise RuntimeError('Open v2 first')
+for name in ['_cat_v2_timer','_cat_v3_timer']:
+ try:
+  if hasattr(Gui,name): getattr(Gui,name).stop()
+ except RuntimeError: pass
+out=os.path.join(os.path.dirname(doc.FileName),'Kot_czarny_segmenty_v3.FCStd')
+if os.path.exists(out): raise RuntimeError('v3 already exists')
+doc.saveAs(out)
+head=doc.getObject('CatHead'); head.Placement=App.Placement()
+tail=doc.getObject('CatTail'); tail.Placement=App.Placement()
+for name in ['TailCurve','TailTip','TailBand']: doc.removeObject(name)
+tail.Actuation='12 biernych segmentów; proponowany napęd cięgnami. Przeguby i prowadzenie cięgien są koncepcją, nie gotowym mechanizmem.'
+# Enlarge shells and facial details, preserving actual electronic envelope sizes.
+pivot=V(146,0,84); scale=1.25
+m=App.Matrix(); m.scale(scale,scale,scale); m.A14=(1-scale)*pivot.x; m.A24=0; m.A34=(1-scale)*pivot.z
+components={'Camera','ToF','HeadPitchServo','Microphones'}
+for o in head.Group:
+ if not hasattr(o,'Shape'): continue
+ if o.Name in components:
+  if o.Name!='HeadPitchServo':
+   shape=o.Shape.copy(); center=shape.BoundBox.Center; shape.translate((center-pivot)*(scale-1)); o.Shape=shape
+ else: o.Shape=o.Shape.transformGeometry(m)
+for name in components:
+ b=doc.getObject(name).Shape.BoundBox
+ clearance=Part.makeBox(b.XLength+2,b.YLength+2,b.ZLength+2,V(b.XMin-1,b.YMin-1,b.ZMin-1))
+ for shell in ['HeadFront','HeadRear','Muzzle']:
+  o=doc.getObject(shell); o.Shape=o.Shape.cut(clearance)
+for i in range(12):
+ r=9-5.3*i/11
+ o=doc.addObject('Part::Feature','TailSegment%02d'%i); tail.addObject(o)
+ o.Label='Ogon — segment %02d'%(i+1)
+ o.Shape=Part.makeCone(r,r-.35,13.5,V(0,0,.75)).cut(Part.makeCylinder(max(1.5,r-1.5),15))
+ joint=doc.addObject('Part::Feature','TailJoint%02d'%i); tail.addObject(joint)
+ joint.Label='Ogon — elastyczny przegub %02d'%(i+1)
+ joint.Shape=Part.makeSphere(r*.72).cut(Part.makeCylinder(1.4,2*r,V(0,0,-r)))
+for o in doc.Objects:
+ if hasattr(o,'Shape') and hasattr(o.ViewObject,'ShapeColor') and hasattr(o.ViewObject,'LineColor') and not o.Shape.isNull():
+  o.ViewObject.ShapeColor=(.025,.028,.032); o.ViewObject.LineColor=(.012,.012,.012)
+  o.ViewObject.DisplayMode='Flat Lines' if o.Name.startswith('TailSegment') else 'Flat Lines'
+  try: o.ViewObject.DiffuseColor=[(.025,.028,.032)]*len(o.Shape.Faces)
+  except: pass
+  o.ViewObject.Transparency=0
+# Subtle black-on-black lenses retain legibility without colored accents.
+for n in ['EyeLensL','EyeLensR']:
+ doc.getObject(n).ViewObject.ShapeColor=(.065,.07,.075)
+doc.Label='Czarny kot — większa głowa i segmentowy ogon v3'
+doc.recompute(); doc.save()
+print('Saved',out)
