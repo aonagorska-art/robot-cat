@@ -32,6 +32,13 @@ GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib"
 RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp"
 CYCLONEDDS_URI = "file://$PIXI_PROJECT_ROOT/config/cyclonedds_localhost.xml"
 
+# ament / colcon generated shell scripts execute their configured Python path
+# without quoting it.  The project lives in "ROBOT KOT", so pointing setup
+# helpers at the system interpreter (stdlib only) avoids splitting that path
+# at the space during every `pixi run`.
+AMENT_PYTHON_EXECUTABLE = "/usr/bin/python3"
+COLCON_PYTHON_EXECUTABLE = "/usr/bin/python3"
+
 [tasks]
 
 [dependencies]

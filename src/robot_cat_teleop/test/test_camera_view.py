@@ -10,6 +10,7 @@ is hard to spot by eye.
 import math
 
 import pytest
+from gz.msgs10.pose_v_pb2 import Pose_V
 
 from robot_cat_teleop.camera_view import (
     CameraController,
@@ -148,6 +149,19 @@ def test_third_person_follows_the_model_from_behind_and_above(controller):
     assert offset.z > 0, "and above it"
 
 
+def test_orbit_selects_third_person_and_moves_around_the_cat(controller):
+    assert controller.orbit(1) is CameraView.THIRD_PERSON
+    left = [r for s, r in controller.sent if s == "/gui/follow/offset"][-1]
+    assert left.x < 0
+    assert left.y > 0
+    assert left.z > 0
+
+    controller.orbit(-1)
+    behind = [r for s, r in controller.sent if s == "/gui/follow/offset"][-1]
+    assert behind.x < 0
+    assert behind.y == pytest.approx(0.0)
+
+
 def test_first_person_releases_follow(controller):
     """Follow always aims the camera at the cat, so it must be off before
     the pose driver takes over - otherwise the two fight."""
@@ -176,3 +190,33 @@ def test_a_failing_request_does_not_propagate(monkeypatch):
     )
     c = CameraController(world="test_world")
     assert c.cycle() is CameraView.THIRD_PERSON
+
+
+def test_pose_tracking_subscribes_once_and_exposes_model_pose(monkeypatch):
+    subscriptions = []
+
+    def fake_subscribe(self, msg_type, topic, callback):
+        subscriptions.append((msg_type, topic, callback))
+        return True
+
+    monkeypatch.setattr(
+        "robot_cat_teleop.camera_view.Node.subscribe", fake_subscribe, raising=False
+    )
+    controller = CameraController(world="apartment_world")
+    assert controller.ensure_pose_tracking()
+    assert controller.ensure_pose_tracking()
+    assert len(subscriptions) == 1
+    assert subscriptions[0][1] == "/world/apartment_world/dynamic_pose/info"
+
+    message = Pose_V()
+    model = message.pose.add()
+    model.name = "robot_cat"
+    model.position.x = 1.2
+    model.position.y = -0.7
+    model.position.z = 0.17
+    model.orientation.w = 1.0
+    subscriptions[0][2](message)
+
+    position, quaternion = controller.model_pose
+    approx(position, (1.2, -0.7, 0.17))
+    approx(quaternion, IDENTITY)

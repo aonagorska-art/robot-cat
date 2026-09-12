@@ -87,3 +87,24 @@ class TailState:
         """Ease toward the current target. Returns the angle to publish."""
         self.angle = ease(self.angle, self.target, dt, self.params.tau)
         return self.angle
+
+    def set_target(self, angle: float) -> float:
+        """Set a safe target without snapping the rendered tail to it.
+
+        Voice / AI plans use named poses (up, centre, down).  Keeping this
+        separate from :meth:`adopt` preserves the same eased motion used by
+        space-bar steps.
+        """
+        p = self.params
+        self.target = min(p.max_angle, max(p.min_angle, angle))
+        if self.target >= p.max_angle:
+            self._direction = -1.0
+        elif self.target <= p.min_angle:
+            self._direction = 1.0
+        return self.target
+
+    def adopt(self, angle: float) -> None:
+        """Continue smoothly from a pose commanded by a behaviour."""
+        p = self.params
+        self.angle = min(p.max_angle, max(p.min_angle, angle))
+        self.target = self.angle

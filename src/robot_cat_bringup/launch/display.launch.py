@@ -26,7 +26,7 @@ def generate_launch_description() -> LaunchDescription:
     # use_gazebo:=false drops the ros2_control and plugin blocks, which RViz
     # neither needs nor understands.
     robot_description = ParameterValue(
-        Command(["xacro ", xacro_file, " use_gazebo:=false"]), value_type=str
+        Command(["xacro \"", xacro_file, "\" use_gazebo:=false"]), value_type=str
     )
 
     return LaunchDescription(

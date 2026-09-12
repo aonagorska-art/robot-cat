@@ -35,9 +35,6 @@ INTRODUCERS: tuple[bytes, ...] = (b"[", b"O")
 TAIL_STEP = "tail_step"
 QUIT = "quit"
 
-#: Cycles the Gazebo camera: free -> third-person -> first-person -> free.
-CAMERA_CYCLE = "camera_cycle"
-
 #: Plays a meow through the host's speakers - Gazebo itself has no audio.
 MEOW = "meow"
 
@@ -48,6 +45,27 @@ STRETCH = "stretch"
 #: Toggles lying down / standing up. Same reasoning as STRETCH: the legs
 #: belong to the gait controller.
 LIE_DOWN = "lie_down"
+
+# Behaviours selected from the product spreadsheet.  Number keys are
+# deliberate simulator triggers; on hardware the same events will come from
+# speech recognition / the random-behaviour scheduler.
+BEHAVIOUR_WALL = "behaviour_f007"
+BEHAVIOUR_PAW = "behaviour_f018"
+BEHAVIOUR_TAIL_CHASE = "behaviour_f006"
+BEHAVIOUR_SULK = "behaviour_f002"
+BEHAVIOUR_ZOOMIES = "behaviour_f005"
+BEHAVIOUR_PATROL = "behaviour_f028"
+BEHAVIOUR_ROOM_MEOW = "behaviour_f011"
+
+BEHAVIOUR_KEYS: dict[int, str] = {
+    ord("1"): BEHAVIOUR_WALL,
+    ord("2"): BEHAVIOUR_PAW,
+    ord("3"): BEHAVIOUR_TAIL_CHASE,
+    ord("4"): BEHAVIOUR_SULK,
+    ord("5"): BEHAVIOUR_ZOOMIES,
+    ord("6"): BEHAVIOUR_PATROL,
+    ord("7"): BEHAVIOUR_ROOM_MEOW,
+}
 
 #: WASD drives the head, not the body, so its events get their own names
 #: rather than reusing "up"/"down"/"left"/"right" from the arrows.
@@ -112,14 +130,14 @@ def decode_keys(data: bytes) -> tuple[list[str], bytes]:
             events.append(TAIL_STEP)
         elif byte in (_CTRL_C, 0x71, 0x51):  # Ctrl-C, q, Q
             events.append(QUIT)
-        elif byte in (0x76, 0x56):  # v, V
-            events.append(CAMERA_CYCLE)
         elif byte in (0x6D, 0x4D):  # m, M
             events.append(MEOW)
         elif byte in (0x78, 0x58):  # x, X
             events.append(STRETCH)
         elif byte in (0x70, 0x50):  # p, P
             events.append(LIE_DOWN)
+        elif byte in BEHAVIOUR_KEYS:
+            events.append(BEHAVIOUR_KEYS[byte])
         elif byte in WASD:
             events.append(WASD[byte])
         i += 1

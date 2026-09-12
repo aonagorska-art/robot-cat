@@ -423,6 +423,48 @@ class GaitGenerator:
             )
         return targets
 
+    def give_paw_pose(self, amount: float) -> list[float]:
+        """Stable three-legged pose while offering the front-left paw.
+
+        The body first settles and shifts right, into the support triangle of
+        the other three feet; only then does the front-left paw travel forward
+        and up. ``amount == 0`` is exactly the neutral stance, allowing the
+        behaviour timeline to blend in and out without a joint-position seam.
+        """
+        amount = min(1.0, max(0.0, amount))
+        # Stage the motion: the support shift is complete before meaningful
+        # paw lift begins. Reversing `amount` naturally lowers the paw before
+        # moving the weight back to centre.
+        shift = min(1.0, amount / 0.35)
+        shift = shift * shift * (3.0 - 2.0 * shift)
+        lift = min(1.0, max(0.0, (amount - 0.25) / 0.75))
+        lift = lift * lift * (3.0 - 2.0 * lift)
+        targets: list[float] = []
+        for leg in LEGS:
+            y_sign = Y_SIGN[leg]
+            x = 0.0
+            y = self._neutral_y(y_sign)
+            # Positive foot-y targets move the body right relative to the
+            # planted feet. The previous negative shift on the right legs did
+            # the opposite and helped the cat fall toward its lifted paw.
+            y += 0.020 * shift
+            # A shallow crouch lowers the centre of mass while three-legged.
+            z = -self.params.stance_height + 0.008 * shift
+            if leg == "fl":
+                x += 0.030 * lift
+                z += 0.042 * lift
+            targets.extend(
+                leg_ik(
+                    x=x,
+                    y=y,
+                    z=z,
+                    geom=self.geom,
+                    y_sign=y_sign,
+                    knee_sign=self.params.knee_sign,
+                )
+            )
+        return targets
+
     def stand(self) -> list[float]:
         """Joint targets for the neutral standing pose, ignoring gait phase."""
         targets: list[float] = []

@@ -18,12 +18,13 @@ setup(
     zip_safe=True,
     maintainer="Sebastian Syska",
     maintainer_email="syskas01@stepstone.com",
-    description="Arrow-key teleop for the robot cat.",
+    description="Keyboard, voice and safe local-AI control for the robot cat.",
     license="MIT",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
             "keyboard_teleop = robot_cat_teleop.keyboard_teleop:main",
+            "voice_brain = robot_cat_teleop.voice_brain:main",
         ],
     },
 )

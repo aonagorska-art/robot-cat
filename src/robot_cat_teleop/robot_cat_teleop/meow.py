@@ -29,9 +29,25 @@ MIN_INTERVAL = 1.2
 SOUND = Path(__file__).with_name("sounds") / "meow.wav"
 
 
+def sound_is_ready() -> bool:
+    """Hydrate and minimally validate the bundled WAV before playback.
+
+    macOS may leave infrequently used files as iCloud ``dataless`` stubs.
+    ``Path.exists()`` still succeeds for such a stub, while ``afplay`` can
+    immediately fail to open it.  Reading the tiny header first asks macOS to
+    materialise the file and also prevents us from launching a player for a
+    damaged asset.
+    """
+    try:
+        header = SOUND.read_bytes()[:12]
+    except OSError:
+        return False
+    return header[:4] == b"RIFF" and header[8:12] == b"WAVE"
+
+
 def player_command() -> list[str] | None:
     """The command to play the clip, or None if this host cannot."""
-    if not SOUND.exists():
+    if not sound_is_ready():
         return None
     for exe in ("afplay", "aplay", "paplay"):
         found = shutil.which(exe)

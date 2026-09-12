@@ -5,7 +5,13 @@ import pytest
 
 from robot_cat_teleop.keys import (
     ARROWS,
-    CAMERA_CYCLE,
+    BEHAVIOUR_PAW,
+    BEHAVIOUR_PATROL,
+    BEHAVIOUR_ROOM_MEOW,
+    BEHAVIOUR_SULK,
+    BEHAVIOUR_TAIL_CHASE,
+    BEHAVIOUR_WALL,
+    BEHAVIOUR_ZOOMIES,
     MEOW,
     LIE_DOWN,
     STRETCH,
@@ -79,9 +85,8 @@ def test_space_steps_the_tail_and_q_quits():
     assert decode_keys(b"Q")[0] == [QUIT]
 
 
-def test_v_cycles_the_camera_both_cases():
-    assert decode_keys(b"v")[0] == [CAMERA_CYCLE]
-    assert decode_keys(b"V")[0] == [CAMERA_CYCLE]
+def test_old_camera_shortcuts_are_unbound_for_free_mouse_control():
+    assert decode_keys(b"vV,.<>")[0] == []
 
 
 def test_m_meows_both_cases():
@@ -97,6 +102,18 @@ def test_x_stretches_both_cases():
 def test_p_toggles_lie_down_both_cases():
     assert decode_keys(b"p")[0] == [LIE_DOWN]
     assert decode_keys(b"P")[0] == [LIE_DOWN]
+
+
+def test_number_keys_trigger_the_seven_spreadsheet_behaviours():
+    assert decode_keys(b"1234567")[0] == [
+        BEHAVIOUR_WALL,
+        BEHAVIOUR_PAW,
+        BEHAVIOUR_TAIL_CHASE,
+        BEHAVIOUR_SULK,
+        BEHAVIOUR_ZOOMIES,
+        BEHAVIOUR_PATROL,
+        BEHAVIOUR_ROOM_MEOW,
+    ]
 
 
 def test_meow_does_not_collide_with_head_or_arrow_keys():

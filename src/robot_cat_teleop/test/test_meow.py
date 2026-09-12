@@ -9,11 +9,15 @@ import wave
 
 import pytest
 
-from robot_cat_teleop.meow import SOUND, Meower
+from robot_cat_teleop.meow import SOUND, Meower, sound_is_ready
 
 
 def test_the_clip_is_present_in_the_package():
     assert SOUND.exists(), f"missing sound file: {SOUND}"
+
+
+def test_the_clip_header_is_ready_for_the_native_player():
+    assert sound_is_ready()
 
 
 def test_the_clip_is_a_short_audible_mono_wav():

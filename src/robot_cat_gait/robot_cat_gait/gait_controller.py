@@ -16,7 +16,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy
-from std_msgs.msg import Empty, Float64MultiArray
+from std_msgs.msg import Empty, Float64, Float64MultiArray
 
 from .gait import JOINT_ORDER, GaitGenerator, GaitParams
 from .leg_ik import LegGeometry
@@ -75,6 +75,7 @@ class GaitController(Node):
         self.declare_parameter("stretch_hold_time", 0.90)
         self.declare_parameter("stretch_fall_time", 1.00)
         self.declare_parameter("lie_down_topic", "/lie_down")
+        self.declare_parameter("behaviour_paw_topic", "/behaviour/paw")
         self.declare_parameter("lie_down_stance_height", 0.045)
         self.declare_parameter("lie_down_tau", 0.6)
 
@@ -129,6 +130,7 @@ class GaitController(Node):
         self._last_cmd = self.get_clock().now()
         self._last_tick = self.get_clock().now()
         self._warned_stale = False
+        self._paw_amount: float | None = None
 
         # Commands are volatile+reliable: a late joiner should not be handed a
         # stale walk command from before it subscribed.
@@ -147,6 +149,12 @@ class GaitController(Node):
         )
         self._lie_down_sub = self.create_subscription(
             Empty, self.get_parameter("lie_down_topic").value, self._on_lie_down, 10
+        )
+        self._paw_sub = self.create_subscription(
+            Float64,
+            self.get_parameter("behaviour_paw_topic").value,
+            self._on_paw,
+            10,
         )
         self._timer = self.create_timer(1.0 / rate, self._tick)
 
@@ -182,6 +190,10 @@ class GaitController(Node):
         self._last_cmd = self.get_clock().now()
         self._warned_stale = False
 
+    def _on_paw(self, msg: Float64) -> None:
+        value = float(msg.data)
+        self._paw_amount = None if value < 0.0 else min(1.0, value)
+
     def _tick(self) -> None:
         now = self.get_clock().now()
         dt = (now - self._last_tick).nanoseconds * 1e-9
@@ -206,7 +218,14 @@ class GaitController(Node):
 
         msg = Float64MultiArray()
         lie_amount = self._lie_down.step(dt)
-        if self._lie_down.down or lie_amount > 1e-4:
+        if self._paw_amount is not None:
+            # The offered paw needs a deterministic three-legged support pose;
+            # no trot phase may leak into it.
+            self._stretch.cancel()
+            self._lie_down.force_stand()
+            self._gait.reset()
+            msg.data = self._gait.give_paw_pose(self._paw_amount)
+        elif self._lie_down.down or lie_amount > 1e-4:
             # A lying cat is neither walking nor stretching. Reset the gait
             # phase so standing back up resumes from a planted stance rather
             # than mid-swing, same reasoning as the stretch branch below.

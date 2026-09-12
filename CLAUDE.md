@@ -68,15 +68,22 @@ enough — the overlay sits on top of the pixi environment, not instead of it.
 | package | contents |
 |---|---|
 | `robot_cat_description` | xacro model, `ros2_control` wiring, controller config |
-| `robot_cat_gait` | leg IK, trot generation, the play-bow stretch and the lie-down loaf (all ROS-free, unit tested) + the node, which also owns `/stretch` and `/lie_down` |
-| `robot_cat_teleop` | arrow-key body teleop, W/A/S/D head, space-stepped tail, `v` camera views, `m` meow, `x`/`p` requests to the gait node; decoding, head easing, tail sweep and the first-person pose maths are pure functions in `keys.py`, `head.py`, `tail.py`, `camera_view.py` |
+| `robot_cat_gait` | leg IK, trot generation, play-bow, lie-down loaf and give-paw pose (all ROS-free, unit tested) + the node, which owns `/stretch`, `/lie_down` and `/behaviour/paw` |
+| `robot_cat_teleop` | arrow-key body teleop, W/A/S/D head, space-stepped tail, free mouse camera, `m` meow, `x`/`p` requests and spreadsheet behaviours `1`–`7`; `autonomy.py` adds apartment A* routes; `brain.py` and `voice_brain.py` add schema-validated local Qwen3 planning and Polish whisper.cpp commands |
 | `robot_cat_bringup` | world, launch files, RViz config |
 
 ## Changing things
 
-The gait maths is pure and fully unit tested — `pixi run pytest` is 581 tests in
-under a second, with no simulator. Run it before launching Gazebo; if it fails,
+The gait, behaviour, apartment navigation and AI safety boundary are unit tested.
+Run `pixi run pytest` before launching Gazebo; if it fails,
 the simulator will only obscure the cause.
+
+The optional voice stack is intentionally outside Pixi: Homebrew supplies
+`ollama` and `whisper-cpp`, while `run/install-brain-macos.sh` downloads the
+multilingual Whisper base model and Qwen3 1.7B. `brain.py` is the trust
+boundary. Never let model output bypass `BrainPlan` or publish joints directly;
+the AI may only compose its closed skill catalogue. Manual keyboard input must
+always cancel an active AI sequence.
 
 Gait defaults were chosen by measurement, not taste, and the reasoning is
 recorded in `gait.py` docstrings. Before "improving" `duty_factor` or

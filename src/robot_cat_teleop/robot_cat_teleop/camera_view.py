@@ -23,9 +23,10 @@ and would otherwise stall the teleop key loop.
 
 from __future__ import annotations
 
-import math
 import re
+import math
 import threading
+import time
 from enum import Enum, auto
 
 from gz.msgs10.boolean_pb2 import Boolean
@@ -40,8 +41,11 @@ _FOLLOW = "/gui/follow"
 _FOLLOW_OFFSET = "/gui/follow/offset"
 _TIMEOUT_MS = 300
 
-#: Chase-cam offset in the cat's own frame: behind (-x) and above (+z).
-_THIRD_PERSON_OFFSET = (-0.55, 0.0, 0.18)
+#: Chase-cam radius and height in the cat's own frame.  The wider radius
+#: keeps the full body visible while the user orbits around it.
+_THIRD_PERSON_RADIUS = 0.70
+_THIRD_PERSON_HEIGHT = 0.28
+_ORBIT_STEP = math.radians(30.0)
 
 #: Eye position relative to head_link. The head is a 0.05 m sphere centred on
 #: that origin, so anything much under 0.10 m puts the camera inside the
@@ -125,12 +129,24 @@ class CameraController:
         self._world = world
         self._poses: dict[str, tuple] = {}
         self._subscribed = False
+        self._next_discovery = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._orbit_angle = 0.0
 
     @property
     def view(self) -> CameraView:
         return self._view
+
+    @property
+    def model_pose(
+        self,
+    ) -> tuple[
+        tuple[float, float, float], tuple[float, float, float, float]
+    ] | None:
+        """Latest cat pose, also used by map-aware autonomous behaviours."""
+        self.ensure_pose_tracking()
+        return self._poses.get(MODEL_NAME)
 
     def cycle(self) -> CameraView:
         order = [CameraView.FREE, CameraView.THIRD_PERSON, CameraView.FIRST_PERSON]
@@ -138,8 +154,27 @@ class CameraController:
         self._apply(self._view)
         return self._view
 
+    def orbit(self, direction: int) -> CameraView:
+        """Move the third-person camera one step around the cat.
+
+        ``direction`` is positive for the cat's left side and negative for
+        its right. Orbiting always selects third person so the shortcut also
+        recovers quickly from an awkward free / first-person view.
+        """
+        self._orbit_angle = (
+            self._orbit_angle + (1 if direction >= 0 else -1) * _ORBIT_STEP
+        ) % (2.0 * math.pi)
+        self._view = CameraView.THIRD_PERSON
+        self._apply(self._view)
+        return self._view
+
     def shutdown(self) -> None:
-        self._stop_first_person()
+        self.release()
+
+    def release(self) -> None:
+        """Stop every driven view and return control to the GUI mouse."""
+        self._view = CameraView.FREE
+        self._apply(self._view)
 
     # -- view plumbing ----------------------------------------------------
 
@@ -148,12 +183,20 @@ class CameraController:
             self._stop_first_person()
 
         if view is CameraView.THIRD_PERSON:
-            self._set_follow(MODEL_NAME, _THIRD_PERSON_OFFSET)
+            self._set_follow(MODEL_NAME, self._third_person_offset())
         elif view is CameraView.FIRST_PERSON:
             self._set_follow("", None)  # follow would keep aiming at the cat
             self._start_first_person()
         else:
             self._set_follow("", None)
+
+    def _third_person_offset(self) -> tuple[float, float, float]:
+        """Current orbit point, expressed in the cat's local frame."""
+        return (
+            -_THIRD_PERSON_RADIUS * math.cos(self._orbit_angle),
+            _THIRD_PERSON_RADIUS * math.sin(self._orbit_angle),
+            _THIRD_PERSON_HEIGHT,
+        )
 
     def _set_follow(
         self, name: str, offset: tuple[float, float, float] | None
@@ -203,18 +246,34 @@ class CameraController:
                     ),
                 )
 
-    def _start_first_person(self) -> None:
+    def ensure_pose_tracking(self) -> bool:
+        """Subscribe once to the world's dynamic poses.
+
+        This subscription is useful even when first-person view is off: the
+        autonomous apartment routes use the model pose as simulated odometry.
+        Discovery is retried because teleop may start a moment before Gazebo.
+        """
+        if self._subscribed:
+            return True
+        monotonic_now = time.monotonic()
+        if monotonic_now < self._next_discovery:
+            return False
+        self._next_discovery = monotonic_now + 1.0
         world = self._world_name()
         if world is None:
+            return False
+        try:
+            self._node.subscribe(
+                Pose_V, f"/world/{world}/dynamic_pose/info", self._on_poses
+            )
+            self._subscribed = True
+        except Exception:
+            return False
+        return True
+
+    def _start_first_person(self) -> None:
+        if not self.ensure_pose_tracking():
             return
-        if not self._subscribed:
-            try:
-                self._node.subscribe(
-                    Pose_V, f"/world/{world}/dynamic_pose/info", self._on_poses
-                )
-                self._subscribed = True
-            except Exception:
-                return
 
         self._stop.clear()
         self._thread = threading.Thread(target=self._drive, daemon=True)

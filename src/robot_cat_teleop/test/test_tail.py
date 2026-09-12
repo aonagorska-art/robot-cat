@@ -122,3 +122,21 @@ def test_presses_during_motion_still_accumulate():
     tail.step(dt=0.01)
     tail.press()
     assert round(tail.target, 10) == -0.6
+
+
+def test_named_pose_target_is_clamped_and_eased():
+    tail = TailState(TailParams(min_angle=-1.0, max_angle=0.8))
+    assert tail.set_target(99.0) == 0.8
+    assert tail.angle == 0.0, "AI target must not snap the rendered joint"
+    assert 0.0 < tail.step(0.02) < 0.8
+
+
+def test_target_at_an_end_reverses_the_next_manual_step():
+    tail = TailState(TailParams(min_angle=-0.6, max_angle=0.6, step=0.3))
+    tail.set_target(0.6)
+    assert tail.direction == -1.0
+    assert tail.press() == 0.3
+
+    tail.set_target(-0.6)
+    assert tail.direction == 1.0
+    assert tail.press() == -0.3

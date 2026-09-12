@@ -1,12 +1,12 @@
 # robot cat
 
-> **Aktualizacja CAD i zakupów (9.09.2026):** [grafitowy kot v6, podgląd ruchu,
-> próbki do druku oraz PDF z polskimi kartami Botlandu](hardware/README.md).
-> Projekt mechaniczny nie jest jeszcze gotowy do zamówienia i montażu całego robota.
+> **Kontynuacja projektu:** [stan prac i instrukcja przekazania](HANDOFF_PL.md).
+> [Aktualny grafitowy CAD i PDF z Botlandem](hardware/README.md).
 
 
 A 12-DOF quadruped cat simulated in Gazebo, walking with a trot gait, driven
-from the laptop's arrow keys.
+from the laptop's arrow keys or natural Polish voice commands through a local
+AI planner.
 
 Runs **natively on Apple Silicon** — no Docker, no VM, no X11 — via
 [RoboStack](https://robostack.github.io) (ROS 2 as conda packages).
@@ -29,14 +29,16 @@ curl -fsSL https://pixi.sh/install.sh | bash        # once per machine
 pixi install && pixi run colcon build --symlink-install
 ```
 
-Then three terminals — the Gazebo server and GUI **must** be separate processes
-on macOS, because Cocoa requires window creation on the main thread:
+Then three terminals, plus an optional fourth for voice control — the Gazebo
+server and GUI **must** be separate processes on macOS, because Cocoa requires
+window creation on the main thread:
 
 | terminal | command | starts |
 |---|---|---|
 | 1 | `./run/sim.sh` | Gazebo server, the cat, all four controllers, gait node |
 | 2 | `./run/gui.sh` | Gazebo GUI window |
 | 3 | `./run/teleop.sh` | arrow-key teleop |
+| 4 (optional) | `./run/brain.sh` | microphone + local Polish AI brain |
 
 With the **teleop terminal focused**:
 
@@ -47,10 +49,16 @@ With the **teleop terminal focused**:
 | `w` / `s` | look up / down |
 | `a` / `d` | look left / right |
 | space | tail one step — reverses at each end |
-| `v` | cycle camera: free / third-person / first-person |
 | `m` | meow |
 | `x` | stretch (play-bow) |
 | `p` | lie down / stand up |
+| `1` | F007 — stare suspiciously at a wall, meow, then leave |
+| `2` | F018 — settle, give the front paw, then lower it |
+| `3` | F006 — spin while chasing the tail |
+| `4` | F002 — sulk, turn away, grumble and walk off |
+| `5` | F005 — choose a safe route and do zoomies into the other room |
+| `6` | F028 — patrol a full apartment waypoint loop and return |
+| `7` | F011 — enter the other room, meow once, then return |
 | `q` | quit |
 
 Arrows combine, so ↑ + ← walks in an arc, and the head moves independently of
@@ -62,6 +70,33 @@ in RViz — use `./run/display.sh`.
 
 There is no explicit stop key: the body halts by itself within `0.25 s` of the
 arrows being released.
+
+### Voice and local AI brain
+
+The optional brain runs entirely on this Mac: `whisper.cpp` transcribes Polish
+speech, and Qwen3 1.7B in Ollama turns it into a short sequence of the cat's
+tested skills. No recording or command is sent to an online AI service.
+
+Install its two Homebrew tools and local models once:
+
+```bash
+./run/install-brain-macos.sh
+```
+
+Then, while the simulator and teleop are running, start `./run/brain.sh` in a
+fourth terminal. On the first run macOS may ask for microphone permission.
+Say the wake phrase followed by a natural command, for example:
+
+- “Kocie, przeciągnij się, zamiaucz i daj łapę.”
+- “Kocie, spójrz w lewo, podejdź kawałek i podnieś ogon.”
+- “Kocie, zrób patrol mieszkania.”
+- “Kocie, zatrzymaj się.”
+
+The language model is deliberately not a motor controller. It may compose only
+a closed catalogue of validated skills, with movement limited to three seconds
+per step. `keyboard_teleop` validates the plan a second time before it reaches
+ROS. Any manual key interrupts the AI plan immediately, and “zatrzymaj się”
+has a local fallback even if Ollama is unavailable.
 
 `m` meows. Gazebo has no audio of any kind, so the clip plays through the
 host (`afplay` on macOS) rather than from the simulation. The clip is a real cat,
@@ -83,11 +118,33 @@ cancels it outright. Both live in `gait_controller`, not the teleop node -
 the legs already belong to it - and are pure functions in
 `robot_cat_gait/stretch.py` and `robot_cat_gait/lie_down.py`.
 
-`v` cycles the viewport camera. Third-person is Gazebo's own follow, parented
-behind the cat. First-person cannot use follow — follow always aims the camera
-*at* its target, so it can never look out through the cat's eyes — and instead
-drives the camera pose directly from the head's world pose at 20 Hz, which
-means W/A/S/D turn the view exactly as they turn the head.
+Keys `1`–`7` exercise the seven behaviours selected from the function
+spreadsheet. Their timelines, priorities, cooldowns and interruption rules
+live in `robot_cat_teleop/behaviors.py`. Any manual body, head, tail or pose
+command interrupts the active sequence immediately. Cooldowns are disabled
+for keyboard demos so the same trick can be repeated; set
+`behaviour_cooldown_scale:=1.0` on hardware to use the spreadsheet values.
+F018 is the exception to the usual controller split: teleop publishes a
+0..1 paw amount on `/behaviour/paw`, and the gait node converts it into a
+stable three-legged IK pose, so two nodes never fight over the leg controller.
+
+F005, F028 and F011 are closed-loop apartment routes. They read the cat's
+ground-truth pose from Gazebo's `dynamic_pose/info`, inflate every floor-level
+collision by a safety margin, plan with A* and smooth the result into a few
+driveable arcs. F005 selects whichever room the cat is not currently in; F028
+visits a fixed loop through both rooms; F011 remembers its start, crosses into
+the other room, meows once and comes back. A route halts immediately if the
+body tips or forward progress stalls, holds still while pose tracking is
+unavailable, and yields as soon as the user presses a manual-control key. On
+hardware the same planner can consume
+odometry and IMU data instead of Gazebo ground truth.
+
+The Gazebo viewport is always a free camera and never follows the cat. On a
+Mac trackpad, press and drag with one finger to **pan**, hold Shift while doing
+that to **orbit**, and scroll with two fingers to **zoom**. Keyboard input
+controls only the robot. Teleop still reads the simulated body pose in the
+background for safe autonomous routes, but that tracking never moves the
+viewport.
 
 When you are done, kill **all three** process groups:
 
@@ -105,8 +162,10 @@ machine. Every command assumes the repo root and **Apple Silicon**.
 
 ### 0. Prerequisites
 
-`git` and [pixi](https://pixi.sh). Nothing else: no Homebrew ROS, no Docker,
-no XQuartz, no system Python. Everything lives inside `.pixi/`.
+`git` and [pixi](https://pixi.sh). Nothing else is needed for simulation: no
+Homebrew ROS, no Docker, no XQuartz, no system Python. ROS and Gazebo live
+inside `.pixi/`. Voice control is optional and uses Homebrew `ollama` and
+`whisper-cpp`; install those with `./run/install-brain-macos.sh`.
 
 ```bash
 curl -fsSL https://pixi.sh/install.sh | bash
@@ -130,7 +189,7 @@ is installed outside `.pixi/`, so removing that directory fully undoes it.
 pixi run pytest
 ```
 
-581 tests in under a second — pure maths, no simulator and no ROS runtime.
+641 tests — pure maths, no simulator and no ROS runtime.
 If these fail, do not bother launching Gazebo; the gait or IK is broken.
 
 ### 3. Run it
@@ -143,6 +202,7 @@ sourced on top. That is what the `run/` wrappers exist for:
 | 1 | `./run/sim.sh` | Gazebo **server**, spawns the cat, all four controllers, gait node |
 | 2 | `./run/gui.sh` | Gazebo **GUI** window |
 | 3 | `./run/teleop.sh` | arrow-key teleop — needs to be the focused window |
+| 4 (optional) | `./run/brain.sh` | local microphone transcription and AI planner |
 
 The server and GUI are deliberately separate processes. macOS requires window
 creation on the main thread, so a combined `gz sim` cannot work here.
@@ -154,9 +214,12 @@ room + open kitchen to walk around instead, pass a world argument:
 ./run/sim.sh world:=apartment_world.sdf
 ```
 
-The furniture (OpenRobotics' Fuel-hosted "Kitchen and Dining" and "Sofa"
-models, both CC0) is visual only — no collision — so the cat can cross the
-floor freely but will walk through the counter rather than bump it.
+The OpenRobotics kitchen mesh is accompanied by lightweight box collisions for
+walls and floor-level furniture; a local light-coloured sofa has matching box
+collisions too. Pale cream, ivory and warm-beige floor zones are visual only
+and sit over one continuous ground-plane collision, so there are no tile or
+doorway thresholds to trip over. The kitchen / living-room divider has a
+1.20 m opening used by the autonomous route planner.
 
 ### 4. Wait for readiness — do not guess with `sleep`
 
@@ -247,7 +310,7 @@ pkill -f "gz sim"; pkill -f gait_controller; pkill -f "ros2 launch"
 ```
 src/robot_cat_description/   URDF/xacro model, ros2_control wiring, controller config
 src/robot_cat_gait/          trot gait + leg IK (pure maths) and the ROS node
-src/robot_cat_teleop/        arrow-key teleop, head and tail control
+src/robot_cat_teleop/        teleop, head/tail, behaviour arbiter and safe AI planner
 src/robot_cat_bringup/       world, launch files, RViz config
 run/                         thin wrappers around the three commands above
 ```
@@ -263,7 +326,9 @@ pixi run pytest
 ## How it fits together
 
 ```
-arrow keys -> keyboard_teleop -> /cmd_vel -> gait_controller
+microphone -> whisper.cpp -> local Qwen3 -> validated /cat/brain/plan
+                                      |
+arrow keys -----------------> keyboard_teleop -> /cmd_vel -> gait_controller
                     |                             |
                     |               trot phase + per-leg IK
                     |                             |
@@ -271,6 +336,8 @@ arrow keys -> keyboard_teleop -> /cmd_vel -> gait_controller
    w a s d, space   |                             |
                     +-> /head_position_controller/commands
                     +-> /tail_position_controller/commands
+   behaviour 1..7   +-> /behaviour/paw -> three-legged IK
+          |         +-> apartment A* -> closed-loop /cmd_vel
                                                   |
                             ros2_control -> gz_ros2_control -> Gazebo
 ```
@@ -278,6 +345,11 @@ arrow keys -> keyboard_teleop -> /cmd_vel -> gait_controller
 The head and tail bypass the gait entirely: they are cosmetic joints with
 their own smoothing (`head.py`, `tail.py`), published straight from the teleop
 node at its own 20 Hz, so looking around never perturbs the walk.
+
+`autonomy.py` owns the inflated apartment occupancy map, A* planning, route
+smoothing and closed-loop waypoint following for keys `5`–`7`. It receives the
+model pose through `CameraController`'s always-on `dynamic_pose/info`
+subscription; no rendered camera sensor is involved.
 
 `gait_controller` is open loop: it converts a velocity command into foot
 trajectories and joint angles, with no feedback from the robot's actual pose.

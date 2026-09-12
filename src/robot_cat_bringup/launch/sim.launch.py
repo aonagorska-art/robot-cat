@@ -13,6 +13,7 @@ the gait node - is started here in the right order.
 from __future__ import annotations
 
 import os
+import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -87,8 +88,8 @@ def generate_launch_description() -> LaunchDescription:
     # to YAML-parse the URDF and dies on the first colon.
     robot_description = ParameterValue(
         Command(
-            ["xacro ", xacro_file, " use_gazebo:=true scale:=", scale, " mass_scale:=", mass_scale,
-             " controllers_file:=", controllers_file]
+            ["xacro \"", xacro_file, "\" use_gazebo:=true scale:=", scale,
+             " mass_scale:=", mass_scale, " controllers_file:=\"", controllers_file, "\""]
         ),
         value_type=str,
     )
@@ -160,12 +161,23 @@ def generate_launch_description() -> LaunchDescription:
         output="screen",
     )
 
-    gait = Node(
-        package="robot_cat_gait",
-        executable="gait_controller",
+    # Python's generated console-script shebang cannot represent an
+    # interpreter path containing spaces (our project lives in "ROBOT KOT").
+    # Launch the module with the current interpreter as argv instead.
+    gait = ExecuteProcess(
+        cmd=[
+            sys.executable,
+            "-m",
+            "robot_cat_gait.gait_controller",
+            "--ros-args",
+            "-p",
+            ["use_sim_time:=", use_sim_time],
+            "-p",
+            ["scale:=", scale],
+        ],
         output="screen",
         condition=IfCondition(start_gait),
-        parameters=[{"use_sim_time": use_sim_time, "scale": scale}],
+        additional_env={"RCUTILS_COLORIZED_OUTPUT": "1"},
     )
 
     return LaunchDescription(

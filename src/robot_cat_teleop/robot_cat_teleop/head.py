@@ -74,3 +74,15 @@ class HeadState:
             self._tilt_vel = 0.0
 
         return self.pan, self.tilt
+
+    def adopt(self, pan: float, tilt: float) -> None:
+        """Adopt a pose produced by an autonomous behaviour.
+
+        This keeps manual control continuous when the behaviour ends instead
+        of snapping back to the pose remembered before it started.
+        """
+        p = self.params
+        self.pan = clamp(pan, p.pan_lower, p.pan_upper)
+        self.tilt = clamp(tilt, p.tilt_lower, p.tilt_upper)
+        self._pan_vel = 0.0
+        self._tilt_vel = 0.0
